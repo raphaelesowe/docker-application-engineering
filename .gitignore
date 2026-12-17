@@ -1,0 +1,39 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+
+# Node.js
+node_modules/
+dist/
+coverage/
+
+# AWS credentials
+.aws/
+
+# Database backups
+backups/
+*.dump
+*.sql.gz
+*.backup
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local editor settings
+.vscode/
