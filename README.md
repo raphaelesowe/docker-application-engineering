@@ -70,9 +70,19 @@ The initial compute capacity will be evaluated through resource utilisation and 
 
 ## Project Status
 
-Phase 1: Repository preparation and architecture documentation.
+Under active development. Implementation results and engineering evidence will be published upon completion.
 
-Implementation and acceptance testing are in progress. Actual results will be recorded in docs/validation.md.
+## Application Source Attribution
+
+The application source code originates from
+https://github.com/matheusf8/e-commerce
+by Matheus Franco, under the MIT licence.
+
+My independent engineering contribution focuses on
+Docker image optimisation, container security, CI/CD,
+AWS infrastructure, monitoring, backup and recovery.
+
+See docs/source-provenance.md for source traceability.
 
 ## Author
 

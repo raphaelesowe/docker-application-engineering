@@ -51,3 +51,24 @@ Record the test date, commands executed, expected result, actual result, relevan
 Failed tests must be documented alongside their root causes and corrective actions.
 
 All published evidence must be sanitised to remove credentials and sensitive infrastructure information.
+
+## Original Application Baseline
+
+| Metric | Actual Result |
+|---|---|
+| Frontend image disk usage | 599 MB |
+| Backend image disk usage | 642 MB |
+| PostgreSQL image disk usage | 432 MB |
+| Running containers | 3 |
+| Database tables | 9 |
+| Product records | 6 |
+| Registered users | 2 |
+| Simulated orders | 1 |
+| Registration and authentication | PASS |
+| Catalogue and basket | PASS |
+| Simulated checkout | PASS |
+| Database order creation | PASS |
+| AWS expenditure | USD 0 |
+
+The frontend baseline is a development image.
+Image optimisation comparisons must state this distinction.
