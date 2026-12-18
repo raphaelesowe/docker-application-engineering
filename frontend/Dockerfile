@@ -1,21 +1,21 @@
-FROM node:18-alpine as build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
-COPY package*.json ./
+COPY package.json package-lock.json ./
+
 RUN npm ci
 
 COPY . .
+
+ARG VITE_API_URL=/api
+
 RUN npm run build
 
-FROM node:18-alpine
+FROM nginx/nginx-unprivileged:stable-alpine
 
-WORKDIR /app
+COPY --from=build /app/dist /usr/share/nginx/html
 
-RUN npm install -g serve
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-COPY --from=build /app/dist ./dist
-
-EXPOSE 3000
-
-CMD ["serve", "-s", "dist", "-l", "3000"]
+EXPOSE 8080

@@ -208,7 +208,9 @@ export function Checkout() {
       console.error('Failed to create order:', error)
       setPaymentResult({
         approved: false,
-        message: error.response?.data?.detail || 'Erro ao criar pedido. Verifique seus dados e tente novamente.',
+        message: typeof error.response?.data?.detail === 'string'
+          ? error.response.data.detail
+          : 'Erro ao criar pedido. Verifique seus dados e tente novamente.',
         orderId: null
       })
     } finally {

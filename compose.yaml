@@ -1,0 +1,100 @@
+name: retailstore-portfolio
+
+services:
+
+  frontend:
+    image: ecommerce-frontend:1.0.1
+    build:
+      context: ./frontend
+    pull_policy: never
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - application
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.25"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    image: ecommerce-backend:1.0.0
+    build:
+      context: ./backend
+    pull_policy: never
+    environment:
+      DATABASE_URL: "postgresql://ecommerce_user:${APP_DB_PASSWORD:?Required}@db:5432/ecommerce_db"
+      SECRET_KEY: "${SECRET_KEY:?Required}"
+      DEBUG: "false"
+      ENVIRONMENT: "development"
+      SEED_DB: "false"
+      ALLOWED_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+      FRONTEND_URL: "http://localhost:8080"
+      BACKEND_URL: "http://localhost:8080"
+    networks:
+      - application
+      - database
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: "0.75"
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ecommerce_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?Required}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?Required}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/init/01-app-role.sql:/docker-entrypoint-initdb.d/01-app-role.sql:ro
+    networks:
+      - database
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: "0.75"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${APP_DB_PASSWORD}"
+          psql -h 127.0.0.1 -U ecommerce_user -d ecommerce_db
+          -Atqc 'SELECT 1' >/dev/null
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+networks:
+  application:
+    driver: bridge
+  database:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres-data:

@@ -1,70 +1,66 @@
 #!/bin/bash
-set -e
 
-echo "=========================================="
-echo "  E-commerce API - Startup Script"
-echo "=========================================="
+set -euo pipefail
 
-# Aguardar o banco de dados estar pronto
-echo "⏳ Waiting for database to be ready..."
-python -c "
-import time
+: "${DATABASE_URL:?DATABASE_URL must be configured}"
+
+echo "Checking PostgreSQL connectivity..."
+
+python - <<'PY'
+import os
 import sys
-try:
-    from sqlalchemy import create_engine
-    from sqlalchemy.exc import OperationalError
-    import os
-    
-    db_url = os.getenv('DATABASE_URL', 'sqlite:///./ecommerce.db')
-    print(f'  Database URL: {db_url}')
-    
-    # For PostgreSQL, wait for connection
-    if 'postgresql' in db_url:
-        engine = create_engine(db_url)
-        for i in range(30):
-            try:
-                conn = engine.connect()
-                conn.close()
-                print('  ✅ Database is ready!')
-                break
-            except OperationalError as e:
-                print(f'  ⏳ Waiting for database... ({i+1}/30)')
-                time.sleep(2)
-        else:
-            print('  ❌ Failed to connect to database after 30 attempts')
-            sys.exit(1)
-    else:
-        print('  ✅ Using SQLite (no wait needed)')
-except Exception as e:
-    print(f'  ⚠️ Error checking database: {e}')
-    print('  ⏳ Continuing anyway...')
-"
+import time
 
-echo ""
-echo "=========================================="
-echo "  Running database migrations (Alembic)..."
-echo "=========================================="
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
+
+try:
+    url = make_url(os.environ["DATABASE_URL"])
+
+    if url.get_backend_name() != "postgresql":
+        sys.exit("PostgreSQL is required.")
+
+    engine = create_engine(
+        url,
+        connect_args={"connect_timeout": 3}
+    )
+
+except Exception as exc:
+    sys.exit(f"Invalid database configuration: {type(exc).__name__}")
+
+for attempt in range(1, 31):
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        print("Database is ready.")
+        break
+
+    except OperationalError:
+        print(f"Database unavailable. Attempt {attempt}/30.")
+
+        if attempt == 30:
+            sys.exit("Database connection failed.")
+
+        time.sleep(2)
+
+    except Exception as exc:
+        sys.exit(f"Database check failed: {type(exc).__name__}")
+
+engine.dispose()
+PY
+
+echo "Running database migrations..."
 alembic upgrade head
 
-echo ""
-echo "=========================================="
-echo "  Database seed..."
-echo "=========================================="
-# Opt-in only (SEED_DB=true). Off by default so a client's real catalog
-# never risks a boot accidentally reintroducing the demo admin/products.
-# docker-compose.yml sets SEED_DB=true for local dev convenience.
 if [ "${SEED_DB:-false}" = "true" ]; then
+    echo "Loading demonstration data..."
     python seed_db.py
 else
-    echo "  ⏭️  SEED_DB não é 'true' — pulando seed."
+    echo "Database seeding disabled."
 fi
 
-echo ""
-echo "=========================================="
-echo "  Starting Uvicorn server..."
-echo "=========================================="
-# No --reload: this is a running container, not a dev environment with a
-# file watcher doing anything useful. ${PORT:-8000} so this also works
-# unchanged on platforms (e.g. Render) that inject their own PORT.
-exec uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}"
+echo "Starting application server..."
 
+exec uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}"

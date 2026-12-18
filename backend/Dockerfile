@@ -1,30 +1,48 @@
-FROM python:3.11-slim
+FROM python:3.11-slim AS build
 
 WORKDIR /app
 
-# Install system dependencies (for psycopg2 and networking)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies
+RUN python -m venv /opt/venv
+
+ENV PATH="/opt/venv/bin:$PATH"
+
 COPY requirements.txt .
+
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy app
-COPY . .
 
-# Make start script executable
-RUN chmod +x start.sh
+FROM python:3.11-slim AS runtime
 
-# Expose port
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid 10001 --create-home app
+
+WORKDIR /app
+
+COPY --from=build /opt/venv /opt/venv
+
+COPY app/ ./app/
+COPY alembic/ ./alembic/
+COPY main.py alembic.ini seed_db.py seed_store.py ./
+COPY --chmod=755 start.sh .
+
+USER app
+
 EXPOSE 8000
 
-# Health check (PORT falls back to 8000 to match docker-compose; platforms
-# like Render that inject their own PORT are covered too)
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://localhost:' + os.getenv('PORT', '8000') + '/health')" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
 
-# Run startup script (seed database + start server)
 CMD ["/bin/bash", "start.sh"]
