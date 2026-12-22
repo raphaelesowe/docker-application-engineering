@@ -32,7 +32,7 @@ services:
       retries: 3
 
   backend:
-    image: ecommerce-backend:1.0.0
+    image: ecommerce-backend:1.0.1
     build:
       context: ./backend
     pull_policy: never
