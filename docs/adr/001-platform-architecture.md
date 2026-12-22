@@ -1,58 +1,29 @@
-# ADR 001: Application Platform Architecture
+# ADR 001 · Local application architecture
 
-**Date:** 16 December 2026
+**First recorded 16 December 2026 · Revised 22 December 2026 · Accepted for local delivery and CI**
 
-**Status:** Accepted design, implementation validation pending
+## Decision
+
+Run the storefront, API and database as three Docker Compose services on a single Docker host. Use the same Compose file on a disposable GitHub Actions runner. This revision replaces the initial cloud hosting proposal for Project 1.
 
 ## Context
 
-The simulated ecommerce business requires reproducible application deployments, improved security, persistent storage, automated delivery and reliable recovery procedures.
+The storefront needs a predictable build, an API reachable from the browser and a database that can outlive its container. A reviewer should be able to start the application without cloud credentials.
 
-The project has a maximum AWS resource consumption budget of $20.
+## Implementation and tradeoffs
 
-## Architecture Decisions
+| Decision | Reason | Operational consequence |
+| --- | --- | --- |
+| Build the frontend with Node.js 24 and serve compiled assets with unprivileged Nginx | Keep build tooling out of the final frontend image | Rebuild to change compiled frontend settings |
+| Publish only HTTP on 127.0.0.1:8080 | Give the local browser one entry point | Nginx serves static files and forwards /api/ paths. TLS is outside this local setup |
+| Separate application and database networks | Limit direct database connectivity | The backend joins both networks. The frontend has no direct connection to the database network |
+| Install Python dependencies in a build stage | Keep compiler tooling out of the runtime | The runtime uses the copied virtual environment as user app |
+| Use PostgreSQL 15 with the postgres-data volume | Retain the database through container replacement | Initial role setup runs on an empty data directory. Keep the associated credentials |
+| Gate startup on health checks | Allow PostgreSQL to initialise before migrations and the API to start before Nginx | Startup can take longer on a cold build |
+| Use GitHub Actions for CI | Run build and HTTP checks on a fresh runner | The workflow removes its temporary volume. It neither deploys the service nor enforces a Trivy gate |
 
-| Decision | Selected Solution | Justification |
-|---|---|---|
-| Application packaging | Docker | Consistent dependencies and portable application images |
-| Container management | Docker Compose | Appropriate for a modest single server workload |
-| Computing infrastructure | Amazon EC2 | Direct control over the Linux and Docker environment |
-| Database | Containerised PostgreSQL | Meets persistence and database administration requirements |
-| CI/CD | GitHub Actions | Automated delivery without maintaining a dedicated Jenkins server |
-| Registry | Amazon ECR | Secure distribution of versioned container images |
-| Reverse proxy | Nginx | Application routing and HTTPS termination |
-| Authentication | IAM and OIDC | Temporary pipeline credentials |
-| Administration | Systems Manager | Removes the requirement for public inbound SSH |
-| Secrets | Parameter Store | Cost efficient encrypted parameter storage |
-| Backups | Amazon S3 | Independent database backup storage |
-| Monitoring | CloudWatch | Centralised infrastructure and application visibility |
-| Provisioning | AWS CLI and Bash | Reproducible, idempotent infrastructure automation |
+## Limits
 
-## Alternatives Considered
+A single host can fail. The named volume provides local persistence. Independent restore, high availability and load testing remain unverified. The [security register](../security-findings.md) records residual risks.
 
-Amazon RDS would reduce database administration responsibilities but introduce separate infrastructure and reduce the scope of containerised database operations.
-
-Amazon ECS and EKS provide orchestration capabilities that are not justified by the assumed initial workload.
-
-An Application Load Balancer would introduce additional infrastructure costs without resolving the single host availability limitation.
-
-## Jenkins Replacement
-
-GitHub Actions replaces Jenkins in this independent simulation.
-
-Jenkins pipelines, agents and credentials are represented by GitHub workflows, hosted runners and OIDC authentication. Deployment controls will use trusted branches and supported approval mechanisms.
-
-Replacing a mandatory client technology would require client approval in an actual commercial engagement.
-
-## Accepted Risks
-
-- Single application host and Availability Zone
-- Potential downtime during container replacement
-- Self managed PostgreSQL maintenance
-- Limited automatic scaling
-
-These risks will be addressed through appropriate monitoring, independent backups and tested recovery procedures.
-
-## Validation
-
-Architecture decisions remain subject to security, performance, recovery and financial testing.
+[Compose configuration](../../compose.yaml) · [Validation](../validation.md) · [Project overview](../../README.md)

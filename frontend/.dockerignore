@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.env*
+*.pem
+*.key
+coverage
+test-results
+playwright-report
+npm-debug.log*

@@ -1,0 +1,61 @@
+name: Docker CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/application-development
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate temporary test credentials
+        run: |
+          echo "POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "APP_DB_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Pull database image
+        run: docker compose pull db
+
+      - name: Build application images
+        run: docker compose build
+
+      - name: Start application stack
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 180
+
+      - name: Check container status
+        run: docker compose ps
+
+      - name: Validate Python dependencies
+        run: docker compose exec -T backend python -m pip check
+
+      - name: Test frontend health
+        run: curl -fsS http://127.0.0.1:8080/health
+
+      - name: Test API through Nginx
+        run: |
+          curl -fsS http://127.0.0.1:8080/api/products |
+            python3 -c 'import json,sys; d=json.load(sys.stdin); items=d["items"]; sys.exit(0 if d["total"] == 6 and len(items) == 6 and len({p["id"] for p in items}) == 6 else "Expected six distinct products")'
+
+      - name: Clean up test environment
+        if: always()
+        run: docker compose down -v

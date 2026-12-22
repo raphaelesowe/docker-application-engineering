@@ -1,53 +1,56 @@
-# Engineering Validation Register
+# Engineering validation register
 
-## Project 01
+**Secure Docker Application Engineering and CI Automation · 22 December 2026**
 
-Secure Containerised Application Delivery and Recovery Platform
+## Evidence for the updated stack
 
-## Environment Validation
+These observations apply to the recorded builds. The [README](../README.md) contains commands for another run.
 
-| Test | Actual Result | Status |
-|---|---|---|
-| WSL2 Ubuntu workspace | Verified | PASS |
-| Git installation | 2.53.0 | PASS |
-| GitHub authentication | Verified | PASS |
-| Docker Engine | 29.10.2 | PASS |
-| Docker Compose | 5.8.1 | PASS |
-| Docker Buildx | 0.39.0 | PASS |
-| AWS CLI | 2.31.35 | PASS |
-| CPU architecture | AMD64 | PASS |
-| WSL memory | 7.6 GiB | PASS |
-| Independent repository | Created and cloned | PASS |
+| Check | Observed result | Evidence |
+| --- | --- | --- |
+| Configuration and startup | Compose accepted the configuration. Frontend, backend and database reported healthy | docker compose config --quiet and docker compose ps |
+| Application identity | Nginx ran as UID 101 and the API as UID 10001 | docker compose exec frontend id and docker compose exec backend id |
+| Host ports | Only 127.0.0.1:8080 was published. API and database ports had no host mappings | Compose configuration and running service list |
+| Network configuration | Frontend and database use separate networks. Backend joins both | [Compose file](../compose.yaml), configuration review |
+| Frontend health | GET /health returned ok | Local curl request |
+| API connectivity | The frontend reached backend:8000/health. The products route through Nginx returned parseable JSON in CI | Local wget and GitHub Actions |
+| Dependencies | pip check found no broken requirements | Backend image 1.0.1 and CI |
+| Image disk usage | Backend fell from 642 MB upstream to 392 MB in 1.0.1, a 39% reduction | Docker image listing, disk usage column |
+| Backend update | One order was present after switching to 1.0.1 | SELECT count(*) FROM orders |
+| Vulnerabilities | Local Trivy scans completed with unresolved findings | [Security register](security-findings.md) |
+| Continuous integration | Docker CI run 1 passed in 2 min 55 s on commit 1783347 | [Workflow history](https://github.com/raphaelesowe/docker-application-engineering/actions/workflows/docker-ci.yml) |
 
-## Implementation Acceptance Tests
+## Local reproduction on 22 December 2026
 
-| Test | Target | Actual | Status |
-|---|---|---|---|
-| Application functionality | All defined tests pass | Pending | NOT TESTED |
-| Image optimisation | Measure size reduction | Pending | NOT TESTED |
-| Build caching | Measure build time improvement | Pending | NOT TESTED |
-| Container security | Nonroot and restricted permissions | Pending | NOT TESTED |
-| Network isolation | Internal services inaccessible publicly | Pending | NOT TESTED |
-| Database migration | Reconcile at least 100 records | Pending | NOT TESTED |
-| Volume persistence | No data loss after container recreation | Pending | NOT TESTED |
-| Database restoration | Successful independent restore | Pending | NOT TESTED |
-| Image portability | AMD64 and ARM64 validation | Pending | NOT TESTED |
-| Vulnerability scanning | No unapproved HIGH or CRITICAL findings | Pending | NOT TESTED |
-| CI/CD security gate | Failed checks block deployment | Pending | NOT TESTED |
-| Application update | Release v1.1.0 successfully | Pending | NOT TESTED |
-| Schema compatibility | Previous application works with compatible new schema | Pending | NOT TESTED |
-| Application rollback | Within five minutes | Pending | NOT TESTED |
-| Database recovery | Within 30 minutes | Pending | NOT TESTED |
-| HTTPS | Trusted certificate | Pending | NOT TESTED |
-| Monitoring | Controlled failure detected | Pending | NOT TESTED |
-| Performance | p95 below 500 ms under 10 concurrent users | Pending | NOT TESTED |
-| Infrastructure automation | Repeatable provisioning and teardown | Pending | NOT TESTED |
-| AWS expenditure | Below $20 | Pending | NOT TESTED |
+At commit `eeb652a`, a fresh WSL2 clone used the README credential generator,
+separate image tags, a separate Compose project and volume, and port 8081.
+Both application images built without layer cache. All three services passed
+health checks. The storefront, API JSON, dependency and UID checks passed
+after recreation. The catalogue was empty in this earlier build.
 
-## Evidence Standard
+The database container changed from `8498ddb6ed3e` to `37df51dbb970`.
+PostgreSQL retained cluster identifier `7722230776903295011`.
+This demonstrates reuse of the cluster. Individual orders, independent
+backup restoration and application rollback were outside this check.
 
-Record the test date, commands executed, expected result, actual result, relevant logs, recovery duration and evidence location.
+Backend 1.0.2 adds automatic product loading. See the Docker CI run for
+the corresponding commit for the fresh catalogue check.
 
-Failed tests must be documented alongside their root causes and corrective actions.
+## Original application baseline
 
-All published evidence must be sanitised to remove credentials and sensitive infrastructure information.
+The initial local test used the upstream application with network restrictions and synthetic data. The frontend baseline was a development image. Its disk usage is not directly comparable with the final static web server.
+
+| Measure | Original observation |
+| --- | --- |
+| Frontend / backend / PostgreSQL disk usage | 599 MB / 642 MB / 432 MB |
+| Running containers / database tables | 3 / 9 |
+| Products / users / simulated orders | 6 / 2 / 1 |
+| Registration, login, basket and simulated checkout | Passed in the baseline test |
+
+Backend 1.0.2 loads six products into an empty catalogue without creating orders or accounts. Baseline checkout results do not establish checkout behaviour for the updated build.
+
+## Recorded workstation
+
+Ubuntu on WSL2, AMD64, 7.6 GiB WSL memory, Git 2.53.0, Docker Engine 29.10.2, Compose 5.8.1 and Buildx 0.39.0. These describe the original workstation and are not minimum requirements.
+
+When adding results, record the date, commit, tool versions and observed outcome. Remove secrets and personal data from evidence.
