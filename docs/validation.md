@@ -20,15 +20,21 @@ These observations apply to the recorded builds. The [README](../README.md) cont
 | Vulnerabilities | Local Trivy scans completed with unresolved findings | [Security register](security-findings.md) |
 | Continuous integration | Docker CI run 1 passed in 2 min 55 s on commit 1783347 | [Workflow history](https://github.com/raphaelesowe/docker-application-engineering/actions/workflows/docker-ci.yml) |
 
-## Checks still to record
+## Local reproduction on 22 December 2026
 
-| Check | Acceptance criterion | Status |
-| --- | --- | --- |
-| Fresh clone using the published instructions | Build from a clean checkout with generated local credentials and pass the README smoke checks | Pending |
-| Database container replacement | New container ID and unchanged PostgreSQL cluster identifier | Pending |
-| Application rollback | Compatible previous image starts and API checks pass | Procedure documented, execution unverified |
+At commit `eeb652a`, a fresh WSL2 clone used the README credential generator,
+separate image tags, a separate Compose project and volume, and port 8081.
+Both application images built without layer cache. All three services passed
+health checks. The storefront, API JSON, dependency and UID checks passed
+after recreation. The catalogue was empty in this earlier build.
 
-The existing CI run used temporary runner credentials. It did not exercise the README credential generator. The one order observed after the backend update does not establish database container replacement or backup restoration.
+The database container changed from `8498ddb6ed3e` to `37df51dbb970`.
+PostgreSQL retained cluster identifier `7722230776903295011`.
+This demonstrates reuse of the cluster. Individual orders, independent
+backup restoration and application rollback were outside this check.
+
+Backend 1.0.2 adds automatic product loading. See the Docker CI run for
+the corresponding commit for the fresh catalogue check.
 
 ## Original application baseline
 
@@ -41,7 +47,7 @@ The initial local test used the upstream application with network restrictions a
 | Products / users / simulated orders | 6 / 2 / 1 |
 | Registration, login, basket and simulated checkout | Passed in the baseline test |
 
-The current Compose configuration disables automatic seeding. A new installation may have no products or orders. Baseline checkout results do not establish checkout behaviour for the updated build.
+Backend 1.0.2 loads six products into an empty catalogue without creating orders or accounts. Baseline checkout results do not establish checkout behaviour for the updated build.
 
 ## Recorded workstation
 

@@ -35,7 +35,7 @@ COPY --from=build /opt/venv /opt/venv
 
 COPY app/ ./app/
 COPY alembic/ ./alembic/
-COPY main.py alembic.ini seed_db.py seed_store.py ./
+COPY main.py alembic.ini seed_db.py ./
 COPY --chmod=755 start.sh .
 
 USER app

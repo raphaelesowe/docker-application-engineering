@@ -113,7 +113,7 @@ docker compose ps
 
 On an empty `postgres-data` volume, PostgreSQL runs [the application role script](database/init/01-app-role.sql). The database health check connects as `ecommerce_user`. [The backend startup script](backend/start.sh) checks connectivity, applies Alembic migrations and starts Uvicorn. Nginx waits for the backend health check.
 
-Expect three healthy services. Open [the storefront](http://127.0.0.1:8080) and check that the page loads. **An empty catalogue is expected on a fresh database.** Compose sets `SEED_DB=false`, so the startup script skips demonstration data. A successful API response can contain an empty list. If startup fails, see [troubleshooting](#troubleshooting-and-rollback). The base image tags and indirect dependencies can change over time, so later builds may differ in size and scan results.
+Expect three healthy services. Open [the storefront](http://127.0.0.1:8080) and check that the page loads. Open [Catalog](http://127.0.0.1:8080/catalog) to see six demonstration products on a fresh installation. After migrations, the backend inserts the six products only if the products table is empty. It creates no accounts. Deleting every product causes the next backend start to repopulate the catalogue. Product images load from Unsplash. If startup fails, see [troubleshooting](#troubleshooting-and-rollback). The base image tags and indirect dependencies can change over time, so later builds may differ in size and scan results.
 
 ## Verify the running stack
 
@@ -127,7 +127,7 @@ The following checks cover the frontend, the API route through Nginx, Python dep
   health=$(curl -fsS --max-time 15 "$base/health")
   test "$health" = ok
   curl -fsS --max-time 15 "$base/api/products" |
-    docker compose exec -T backend python -m json.tool >/dev/null
+    docker compose exec -T backend python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["items"] else "Empty catalogue")'
   docker compose exec -T backend python -m pip check
   test "$(docker compose exec -T frontend id -u)" = 101
   test "$(docker compose exec -T backend id -u)" = 10001
@@ -135,11 +135,11 @@ The following checks cover the frontend, the API route through Nginx, Python dep
 )
 ```
 
-A pass confirms that the products endpoint returns parseable JSON. It does not test checkout or payment processing.
+A pass confirms that the products endpoint returns JSON with at least one product. It does not test checkout or payment processing.
 
 ### Optional persistence check
 
-Use a disposable local stack with all three services healthy. The following check briefly stops the stack. It compares the PostgreSQL cluster identifier before and after database container recreation. It works with an empty catalogue and does not insert test orders. The query uses the database administrator inside the database container.
+Use a disposable local stack with all three services healthy. The following check briefly stops the stack. It compares the PostgreSQL cluster identifier before and after database container recreation. The check inserts no test orders. The query uses the database administrator inside the database container.
 
 ```bash
 (
@@ -193,12 +193,12 @@ The first backend rebuild increased findings despite a smaller image. After upgr
 
 The local project scan reported zero secret findings in its scope and two DS-0002 warnings. The running frontend inherited UID 101 from its base image. The separate development Dockerfile remains unverified. This scan did not establish whether earlier commits contain secrets.
 
-Reproduce the image checks with Trivy installed. Results can change with image updates and advisory data.
+The table records earlier builds. Scan the current images separately with Trivy. Results can change with image updates and advisory data.
 
 ```bash
 (
   set -e
-  for image in ecommerce-frontend:1.0.1 ecommerce-backend:1.0.1 postgres:15-alpine
+  for image in ecommerce-frontend:1.0.1 ecommerce-backend:1.0.2 postgres:15-alpine
   do
     trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL "$image"
   done
@@ -215,7 +215,7 @@ If port 8080 is occupied, identify the existing listener before starting a secon
 docker compose exec -T frontend wget -qO- http://backend:8000/health
 ```
 
-**Rollback plan.** A fresh clone builds version 1.0.1. An older image must already be available for a rollback. Use a disposable environment, check database migration compatibility and preserve the original configuration. For a compatible, previously approved version, change the backend tag in `compose.yaml`, recreate the backend with `docker compose up -d --no-build --no-deps --wait --wait-timeout 180 backend` and repeat the checks through Nginx. If Nginx still points to an old container address, restart the frontend with `docker compose restart frontend`. Restore the original tag and repeat the checks. Changing an image cannot undo database migrations. Version 1.0.0 had additional critical findings.
+**Rollback plan.** A fresh clone builds frontend 1.0.1 and backend 1.0.2. Before switching to an older backend, set `SEED_DB` to `false` to prevent legacy account creation. An older image must already be available for a rollback. Use a disposable environment, check database migration compatibility and preserve the original configuration. For a compatible, previously approved version, change the backend tag in `compose.yaml`, recreate the backend with `docker compose up -d --no-build --no-deps --wait --wait-timeout 180 backend` and repeat the checks through Nginx. If Nginx still points to an old container address, restart the frontend with `docker compose restart frontend`. Restore the original tag and repeat the checks. Changing an image cannot undo database migrations. Version 1.0.0 had additional critical findings.
 
 ## Engineering records
 

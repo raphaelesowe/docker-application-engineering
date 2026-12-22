@@ -15,7 +15,7 @@ The register distinguishes configuration review, runtime observations and residu
 | SEC-007 | Node.js 18 runtime | Frontend build uses Node.js 24. The final stage uses unprivileged Nginx |
 | SEC-008 | Dependencies | Trivy scans completed. Two critical findings remain across the three selected images |
 | SEC-009 | Backend root privileges | Runtime identity check returned UID 10001 |
-| SEC-010 | Automatic demonstration accounts | SEED_DB is false. The startup script skips seed_db.py. Account contents were not independently audited |
+| SEC-010 | Automatic demonstration accounts | Backend 1.0.2 seeds products only. The legacy SQLite script is excluded from the runtime image. Existing accounts are unchanged |
 | SEC-011 | Application source mounts | Compose builds application code into images. The database role script is mounted read only |
 
 ## Local Trivy results

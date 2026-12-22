@@ -1,36 +1,19 @@
-"""Database seed with sample data"""
-from sqlalchemy.orm import Session
-from app.db.database import SessionLocal, engine
-from app.models import Base, User, Product
-from app.auth.jwt import PasswordHandler
+"""Load the demo catalogue after Alembic migrations."""
 import uuid
 
-def init_db():
-    """Create tables and seed data"""
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    
-    # Create admin user if not exists
-    admin = db.query(User).filter(User.email == "admin@example.com").first()
-    if not admin:
-        admin = User(
-            id=str(uuid.uuid4()),
-            email="admin@example.com",
-            password_hash=PasswordHandler.hash_password("admin123"),
-            full_name="Admin User",
-            is_admin=True,
-            is_active=True,
-            phone="11999999999",
-            address="Admin Address",
-            city="São Paulo",
-            state="SP",
-            zip_code="01000000",
-        )
-        db.add(admin)
-        db.commit()
+from sqlalchemy import text
 
-    # Create sample products if not exists
-    if db.query(Product).count() == 0:
+from app.db.database import SessionLocal
+from app.models import Product
+
+
+def init_db():
+    with SessionLocal() as db, db.begin():
+        # Serialise concurrent startup checks within this PostgreSQL database.
+        db.execute(text("SELECT pg_advisory_xact_lock(802021)"))
+        if db.query(Product).first() is not None:
+            print("Existing catalogue preserved.")
+            return
         products = [
             Product(
                 id=str(uuid.uuid4()),
@@ -111,14 +94,9 @@ def init_db():
                 image_url="https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&h=400&fit=crop",
             ),
         ]
-        
-        for product in products:
-            db.add(product)
-        
-        db.commit()
+        db.add_all(products)
+    print("Loaded six demonstration products.")
 
-    db.close()
-    print("Database initialized successfully!")
 
 if __name__ == "__main__":
     init_db()
