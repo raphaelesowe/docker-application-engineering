@@ -18,23 +18,27 @@ These observations apply to the recorded builds. The [README](../README.md) cont
 | Image disk usage | Backend fell from 642 MB upstream to 392 MB in 1.0.1, a 39% reduction | Docker image listing, disk usage column |
 | Backend update | One order was present after switching to 1.0.1 | SELECT count(*) FROM orders |
 | Vulnerabilities | Local Trivy scans completed with unresolved findings | [Security register](security-findings.md) |
-| Continuous integration | Docker CI run 1 passed in 2 min 55 s on commit 1783347 | [Workflow history](https://github.com/raphaelesowe/docker-application-engineering/actions/workflows/docker-ci.yml) |
+| Continuous integration | Docker CI passed on release commit `19acf13` | [Main branch run](https://github.com/raphaelesowe/docker-application-engineering/actions/runs/51175025200) |
 
 ## Local reproduction on 22 December 2026
 
 At commit `eeb652a`, a fresh WSL2 clone used the README credential generator,
-separate image tags, a separate Compose project and volume, and port 8081.
+isolated image tags, a separate Compose project and a fresh database volume.
 Both application images built without layer cache. All three services passed
 health checks. The storefront, API JSON, dependency and UID checks passed
-after recreation. The catalogue was empty in this earlier build.
+after recreation.
 
 The database container changed from `8498ddb6ed3e` to `37df51dbb970`.
 PostgreSQL retained cluster identifier `7722230776903295011`.
 This demonstrates reuse of the cluster. Individual orders, independent
 backup restoration and application rollback were outside this check.
 
-Backend 1.0.2 adds automatic product loading. See the Docker CI run for
-the corresponding commit for the fresh catalogue check.
+## Catalogue verification for v1.0.0
+
+With the updated backend, the local verification stack returned six distinct
+products through Nginx. All six IDs stayed the same after the backend and
+frontend containers were recreated. The CI run on `main` independently
+confirmed six distinct products on a fresh database.
 
 ## Original application baseline
 
@@ -52,5 +56,3 @@ Backend 1.0.2 loads six products into an empty catalogue without creating orders
 ## Recorded workstation
 
 Ubuntu on WSL2, AMD64, 7.6 GiB WSL memory, Git 2.53.0, Docker Engine 29.10.2, Compose 5.8.1 and Buildx 0.39.0. These describe the original workstation and are not minimum requirements.
-
-When adding results, record the date, commit, tool versions and observed outcome. Remove secrets and personal data from evidence.

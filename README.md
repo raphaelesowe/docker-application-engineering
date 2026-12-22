@@ -11,7 +11,7 @@ I containerised a React storefront, a FastAPI service and PostgreSQL so develope
 | Backend image disk usage | 642 MB upstream | 392 MB in 1.0.1, down 39% |
 | Frontend high and critical findings | 64 upstream | 9 in 1.0.1, including zero critical |
 | Backend high and critical findings | 82 in 1.0.0 | 66 in 1.0.1, including one critical |
-| CI smoke tests | First run on commit `1783347` | Passed in 2 min 55 s |
+| CI smoke tests | Release commit `19acf13` | [Passed on main](https://github.com/raphaelesowe/docker-application-engineering/actions/runs/51175025200) with six distinct products |
 
 **Scope.** This project covers local application delivery and automated integration checks. The recorded scans showed one critical finding each in the backend and database images. See the [security review](#security-review) before considering external use.
 
@@ -44,7 +44,7 @@ Use Bash on Linux or Ubuntu under WSL2. Install Git, OpenSSL, curl and Docker wi
 
 ### 1. Check out the application
 
-Start in a parent directory with no existing `docker-application-engineering` folder. These instructions target the default branch once the application is merged. For a review before merging, insert `--branch feature/application-development` immediately after `git clone`. A private repository requires authorised GitHub access.
+Start in a parent directory with no existing `docker-application-engineering` folder. Clone the default branch and run the stack locally on port 8080.
 
 ```bash
 git clone https://github.com/raphaelesowe/docker-application-engineering.git &&
@@ -172,7 +172,7 @@ Stop the local stack with `docker compose down`. Omit `-v` to keep `postgres-dat
 
 ## Continuous integration
 
-[Docker CI](.github/workflows/docker-ci.yml) runs on pushes to `main` and `feature/application-development`, and on pull requests targeting `main`. GitHub Actions generates temporary credentials, validates Compose, builds both application images, starts the stack and checks dependencies, frontend health and the API response through Nginx. Cleanup removes the disposable test environment.
+[Docker CI](.github/workflows/docker-ci.yml) runs on pushes to `main` and `feature/application-development`, and on pull requests targeting `main`. GitHub Actions generates temporary credentials, validates Compose, builds both application images, starts the stack and checks dependencies, frontend health and the API response through Nginx. On a fresh database, CI requires six products with distinct IDs. Cleanup removes the disposable test environment.
 
 [Workflow history](https://github.com/raphaelesowe/docker-application-engineering/actions/workflows/docker-ci.yml). Trivy scans were run separately from this workflow.
 
@@ -191,7 +191,7 @@ Local Trivy image scans on 22 December 2026 counted package findings across oper
 
 The first backend rebuild increased findings despite a smaller image. After upgrading FastAPI, Pydantic, AnyIO and python-jose and rebuilding, Python findings fell from 16 to 11. Debian findings fell from 66 to 55. The combined total fell from 82 to 66. The remaining critical findings were CVE-2026-85394 in python-jose and CVE-2025-68121 in a Go binary in the PostgreSQL image. Review both before external deployment. Trivy also warned about OS support data for the upstream frontend and PostgreSQL image.
 
-The local project scan reported zero secret findings in its scope and two DS-0002 warnings. The running frontend inherited UID 101 from its base image. The separate development Dockerfile remains unverified. This scan did not establish whether earlier commits contain secrets.
+The local project scan reported zero secret findings in its scope and two DS-0002 warnings. The running frontend inherited UID 101 from its base image. The separate development Dockerfile remains unverified. See the [security register](docs/security-findings.md#git-history-review) for the separate Gitleaks scan.
 
 The table records earlier builds. Scan the current images separately with Trivy. Results can change with image updates and advisory data.
 
