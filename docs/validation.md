@@ -1,74 +1,50 @@
-# Engineering Validation Register
+# Engineering validation register
 
-## Project 01
+**Secure Docker Application Engineering and CI Automation · 22 December 2026**
 
-Secure Containerised Application Delivery and Recovery Platform
+## Evidence for the updated stack
 
-## Environment Validation
+These observations apply to the recorded builds. The [README](../README.md) contains commands for another run.
 
-| Test | Actual Result | Status |
-|---|---|---|
-| WSL2 Ubuntu workspace | Verified | PASS |
-| Git installation | 2.53.0 | PASS |
-| GitHub authentication | Verified | PASS |
-| Docker Engine | 29.10.2 | PASS |
-| Docker Compose | 5.8.1 | PASS |
-| Docker Buildx | 0.39.0 | PASS |
-| AWS CLI | 2.31.35 | PASS |
-| CPU architecture | AMD64 | PASS |
-| WSL memory | 7.6 GiB | PASS |
-| Independent repository | Created and cloned | PASS |
+| Check | Observed result | Evidence |
+| --- | --- | --- |
+| Configuration and startup | Compose accepted the configuration. Frontend, backend and database reported healthy | docker compose config --quiet and docker compose ps |
+| Application identity | Nginx ran as UID 101 and the API as UID 10001 | docker compose exec frontend id and docker compose exec backend id |
+| Host ports | Only 127.0.0.1:8080 was published. API and database ports had no host mappings | Compose configuration and running service list |
+| Network configuration | Frontend and database use separate networks. Backend joins both | [Compose file](../compose.yaml), configuration review |
+| Frontend health | GET /health returned ok | Local curl request |
+| API connectivity | The frontend reached backend:8000/health. The products route through Nginx returned parseable JSON in CI | Local wget and GitHub Actions |
+| Dependencies | pip check found no broken requirements | Backend image 1.0.1 and CI |
+| Image disk usage | Backend fell from 642 MB upstream to 392 MB in 1.0.1, a 39% reduction | Docker image listing, disk usage column |
+| Backend update | One order was present after switching to 1.0.1 | SELECT count(*) FROM orders |
+| Vulnerabilities | Local Trivy scans completed with unresolved findings | [Security register](security-findings.md) |
+| Continuous integration | Docker CI run 1 passed in 2 min 55 s on commit 1783347 | [Workflow history](https://github.com/raphaelesowe/docker-application-engineering/actions/workflows/docker-ci.yml) |
 
-## Implementation Acceptance Tests
+## Checks still to record
 
-| Test | Target | Actual | Status |
-|---|---|---|---|
-| Application functionality | All defined tests pass | Pending | NOT TESTED |
-| Image optimisation | Measure size reduction | Pending | NOT TESTED |
-| Build caching | Measure build time improvement | Pending | NOT TESTED |
-| Container security | Nonroot and restricted permissions | Pending | NOT TESTED |
-| Network isolation | Internal services inaccessible publicly | Pending | NOT TESTED |
-| Database migration | Reconcile at least 100 records | Pending | NOT TESTED |
-| Volume persistence | No data loss after container recreation | Pending | NOT TESTED |
-| Database restoration | Successful independent restore | Pending | NOT TESTED |
-| Image portability | AMD64 and ARM64 validation | Pending | NOT TESTED |
-| Vulnerability scanning | No unapproved HIGH or CRITICAL findings | Pending | NOT TESTED |
-| CI/CD security gate | Failed checks block deployment | Pending | NOT TESTED |
-| Application update | Release v1.1.0 successfully | Pending | NOT TESTED |
-| Schema compatibility | Previous application works with compatible new schema | Pending | NOT TESTED |
-| Application rollback | Within five minutes | Pending | NOT TESTED |
-| Database recovery | Within 30 minutes | Pending | NOT TESTED |
-| HTTPS | Trusted certificate | Pending | NOT TESTED |
-| Monitoring | Controlled failure detected | Pending | NOT TESTED |
-| Performance | p95 below 500 ms under 10 concurrent users | Pending | NOT TESTED |
-| Infrastructure automation | Repeatable provisioning and teardown | Pending | NOT TESTED |
-| AWS expenditure | Below $20 | Pending | NOT TESTED |
+| Check | Acceptance criterion | Status |
+| --- | --- | --- |
+| Fresh clone using the published instructions | Build from a clean checkout with generated local credentials and pass the README smoke checks | Pending |
+| Database container replacement | New container ID and unchanged PostgreSQL cluster identifier | Pending |
+| Application rollback | Compatible previous image starts and API checks pass | Procedure documented, execution unverified |
 
-## Evidence Standard
+The existing CI run used temporary runner credentials. It did not exercise the README credential generator. The one order observed after the backend update does not establish database container replacement or backup restoration.
 
-Record the test date, commands executed, expected result, actual result, relevant logs, recovery duration and evidence location.
+## Original application baseline
 
-Failed tests must be documented alongside their root causes and corrective actions.
+The initial local test used the upstream application with network restrictions and synthetic data. The frontend baseline was a development image. Its disk usage is not directly comparable with the final static web server.
 
-All published evidence must be sanitised to remove credentials and sensitive infrastructure information.
+| Measure | Original observation |
+| --- | --- |
+| Frontend / backend / PostgreSQL disk usage | 599 MB / 642 MB / 432 MB |
+| Running containers / database tables | 3 / 9 |
+| Products / users / simulated orders | 6 / 2 / 1 |
+| Registration, login, basket and simulated checkout | Passed in the baseline test |
 
-## Original Application Baseline
+The current Compose configuration disables automatic seeding. A new installation may have no products or orders. Baseline checkout results do not establish checkout behaviour for the updated build.
 
-| Metric | Actual Result |
-|---|---|
-| Frontend image disk usage | 599 MB |
-| Backend image disk usage | 642 MB |
-| PostgreSQL image disk usage | 432 MB |
-| Running containers | 3 |
-| Database tables | 9 |
-| Product records | 6 |
-| Registered users | 2 |
-| Simulated orders | 1 |
-| Registration and authentication | PASS |
-| Catalogue and basket | PASS |
-| Simulated checkout | PASS |
-| Database order creation | PASS |
-| AWS expenditure | USD 0 |
+## Recorded workstation
 
-The frontend baseline is a development image.
-Image optimisation comparisons must state this distinction.
+Ubuntu on WSL2, AMD64, 7.6 GiB WSL memory, Git 2.53.0, Docker Engine 29.10.2, Compose 5.8.1 and Buildx 0.39.0. These describe the original workstation and are not minimum requirements.
+
+When adding results, record the date, commit, tool versions and observed outcome. Remove secrets and personal data from evidence.

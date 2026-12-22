@@ -18,12 +18,8 @@ The original licence, application files, dependencies, tests and database migrat
 
 The original Git history, root Compose configuration and CI/CD workflows were excluded.
 
-## Engineering Scope
+## Engineering scope
 
-The application source is credited to its original developer.
+Raphael Esowe adapted the build stages, runtime configuration, dependency versions, Nginx routing, database initialisation, network boundaries and GitHub Actions checks. This independent portfolio exercise covers local container delivery and continuous integration.
 
-This independent portfolio project focuses on container engineering, infrastructure, security, CI/CD, monitoring, automation and disaster recovery.
-
-The original application was successfully deployed and functionally tested before independent engineering modifications.
-
-The baseline used the upstream container configuration with local network restrictions rather than a native Linux installation.
+The [baseline](validation.md#original-application-baseline) used the upstream container configuration with local network restrictions. Later modifications are recorded in this repository’s Git history. The [original licence](../LICENSE) retains the upstream copyright notice.

@@ -1,31 +1,37 @@
-# Security Findings Register
+# Security findings register
 
-Assessment date: 17 December 2026
+**Initial review 17 December 2026 · Evidence update 22 December 2026**
 
-## Identified Findings
+The register distinguishes configuration review, runtime observations and residual risks. It covers the local Compose stack.
 
-| ID | Finding | Planned Remediation | Status |
-|---|---|---|---|
-| SEC-001 | Database connection URL containing credentials printed in startup logs | Remove sensitive logging | OPEN |
-| SEC-002 | Hardcoded database credentials | Secure secret injection using AWS Parameter Store | OPEN |
-| SEC-003 | Hardcoded JWT signing secret | Generate and securely manage signing secret | OPEN |
-| SEC-004 | PostgreSQL port published on host | Remove database port publishing | FIXED IN BASELINE |
-| SEC-005 | Backend port published on host | Route API traffic through Nginx | RESTRICTED LOCALLY |
-| SEC-006 | All containers share one network | Implement network segmentation | OPEN |
-| SEC-007 | Unsupported Node.js 18 runtime | Upgrade to supported LTS version | OPEN |
-| SEC-008 | Potentially vulnerable application dependencies | Trivy scanning and dependency remediation | SCAN PENDING |
-| SEC-009 | No explicit nonroot backend container user | Implement least privilege execution | OPEN |
-| SEC-010 | Automatic creation of demonstration accounts | Controlled database initialisation | OPEN |
-| SEC-011 | Application source directories mounted into containers | Deploy immutable application images | OPEN |
+| ID | Original concern | Evidence and remaining work |
+| --- | --- | --- |
+| SEC-001 | Database URL in logs | The revised [startup script](../backend/start.sh) reports connection status without printing the URL. Other application logs still need review before sharing |
+| SEC-002 | Hardcoded database passwords | Compose requires POSTGRES_ADMIN_PASSWORD and APP_DB_PASSWORD. The root .env was ignored and untracked. Earlier commits need separate review |
+| SEC-003 | Hardcoded signing secret | Compose requires SECRET_KEY. CI generates a temporary value. Application fallback values and Git history were not audited here |
+| SEC-004 | Published PostgreSQL port | No host binding for 5432 in Compose or the running stack |
+| SEC-005 | Published API port | No host binding for 8000. Nginx proxies /api/ and the products request passed in CI |
+| SEC-006 | Shared network | The database network is internal. Only the API joins both networks. This is a configuration review |
+| SEC-007 | Node.js 18 runtime | Frontend build uses Node.js 24. The final stage uses unprivileged Nginx |
+| SEC-008 | Dependencies | Trivy scans completed. Two critical findings remain across the three selected images |
+| SEC-009 | Backend root privileges | Runtime identity check returned UID 10001 |
+| SEC-010 | Automatic demonstration accounts | SEED_DB is false. The startup script skips seed_db.py. Account contents were not independently audited |
+| SEC-011 | Application source mounts | Compose builds application code into images. The database role script is mounted read only |
 
-## Remediation Standard
+## Local Trivy results
 
-Each finding must have documented corrective action, verification results and supporting evidence.
+Counts are findings by package, not unique CVEs. The [README](../README.md#security-review) includes upstream comparisons and scan commands.
 
-Findings must not be marked resolved without successful validation.
+| Image | High | Critical | Critical finding |
+| --- | ---: | ---: | --- |
+| ecommerce-frontend:1.0.1 | 9 | 0 | None reported |
+| ecommerce-backend:1.0.1 | 65 | 1 | CVE-2026-85394 in python-jose |
+| postgres:15-alpine | 32 | 1 | CVE-2025-68121 in a Go binary |
 
-No real credentials, access tokens or customer information may appear in published evidence.
+The backend scan fell from three critical findings in 1.0.0 to one in 1.0.1. Reassess the remaining library advisory and check for a refreshed database image. Trivy reported incomplete OS support information for the PostgreSQL image. Record the next scan against the exact images tested.
 
-## Release Security Gate
+Trivy reported DS-0002 for both frontend Dockerfiles. The selected frontend image inherited UID 101 and the running container confirmed it. The development Dockerfile remains unverified. The project scan reported zero secret findings within its scope.
 
-No unapproved HIGH or CRITICAL vulnerability findings may remain before public deployment.
+## Release limits
+
+The current workflow runs smoke checks. Trivy ran separately. Review all outstanding high and critical findings before external deployment. Before making the source public, inspect Git history, example files and documentation for real credentials. A clean working tree scan alone cannot establish that earlier commits are clean.

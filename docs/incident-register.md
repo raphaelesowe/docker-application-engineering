@@ -25,6 +25,12 @@ Date: 17 December 2026
 - Infrastructure changes: None.
 - Status: RESOLVED.
 
+## P01-INC-003 · Backend dependency resolution
+
+**22 December 2026 · Resolved for image 1.0.1**
+
+The first upgrade dry run failed because FastAPI 0.168.3 required Pydantic 2.9.0 or later while the project pinned 2.5.0. Updating the Pydantic pin to 2.14.4 allowed dependency resolution. The rebuild succeeded, pip check passed and the services became healthy. The [security review](security-findings.md) tracks the remaining findings separately.
+
 ## Engineering Lessons
 
 - Verify tooling compatibility before modifying repository configuration.
